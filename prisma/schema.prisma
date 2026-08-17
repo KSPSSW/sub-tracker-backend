@@ -1,0 +1,79 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum SubStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+enum LogStatus {
+  PENDING
+  MATCHED
+  IGNORED
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  password      String
+  name          String
+  promptpayNo   String?
+  webhookToken  String   @unique @default(uuid())
+  createdAt     DateTime @default(now())
+
+  ownedSubscriptions Subscription[]       @relation("OwnerSubscriptions")
+  sharedMemberships  SubscriptionMember[]
+  transactionLogs    TransactionLog[]
+}
+
+model Subscription {
+  id          String     @id @default(uuid())
+  ownerId     String
+  owner       User       @relation("OwnerSubscriptions", fields: [ownerId], references: [id])
+  name        String
+  price       Decimal
+  billingDay  Int
+  status      SubStatus  @default(ACTIVE)
+  createdAt   DateTime   @default(now())
+
+  members          SubscriptionMember[]
+  transactionLogs  TransactionLog[]
+}
+
+model SubscriptionMember {
+  id             String       @id @default(uuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?        @relation(fields: [userId], references: [id])
+  memberName     String
+  splitAmount    Decimal
+  isPaid         Boolean      @default(false)
+}
+
+model TransactionLog {
+  id              String        @id @default(uuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+  subscriptionId  String?
+  subscription    Subscription? @relation(fields: [subscriptionId], references: [id])
+  rawText         String
+  detectedService String?
+  amount          Decimal
+  status          LogStatus     @default(PENDING)
+  transactionDate DateTime      @default(now())
+}
+
+
